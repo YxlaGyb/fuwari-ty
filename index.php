@@ -12,7 +12,6 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 ?>
 
 <?php $this->need("functions.php"); ?>
-<!-- INDEX.PHP LOADED -->
 <?php $this->PAGE_TYPE = 'home'; ?>
 <?php ob_start(); ?>
 <meta name="description" content="<?php echo $this->options->siteDescription; ?>">

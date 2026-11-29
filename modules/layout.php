@@ -24,7 +24,12 @@ $_bannerExtend = $_bannerMode === 'fullscreen' ? 0 : 30;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $this->options->title; ?> - <?php if ($this->options->description()): ?> - <?php echo $this->options->description(); ?><?php endif; ?></title>
     <link rel="stylesheet" href="<?php $this->options->themeUrl('assets/dist/main.css'); ?>" />
-    <link rel="icon" type="image/png" href="<?php echo $this->options->faviconSrc ? $this->options->themeUrl($this->options->faviconSrc) : $this->options->themeUrl('assets/images/favicon-light-192.png'); ?>" />
+<?php
+$_faviconUrl = getFaviconUrl($this->options);
+$_faviconType = preg_match('/\.svg(\?|#|$)/i', $_faviconUrl) ? 'image/svg+xml'
+    : (preg_match('/\.ico(\?|#|$)/i', $_faviconUrl) ? 'image/x-icon' : 'image/png');
+?>
+    <link rel="icon" type="<?php echo $_faviconType; ?>" href="<?php echo htmlspecialchars($_faviconUrl, ENT_QUOTES, 'UTF-8'); ?>" />
     <link rel="manifest" href='data:application/manifest+json,<?php echo urlencode(json_encode(['name' => $this->options->title, 'short_name' => mb_substr($this->options->title, 0, 6), 'icons' => [['src' => getOgImageUrl($this->options), 'sizes' => 'any', 'type' => 'image/png']], 'theme_color' => '#ffffff', 'background_color' => '#ffffff', 'display' => 'standalone'])); ?>'>
     <meta property="og:site_name" content="<?php echo $this->options->title; ?>">
     <meta property="og:url" content="<?php echo $this->request->getRequestUrl(); ?>">

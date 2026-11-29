@@ -232,6 +232,18 @@ if (!function_exists('getOgImageUrl')) {
     }
 }
 
+if (!function_exists('getFaviconUrl')) {
+    function getFaviconUrl($options) {
+        $src = trim((string)@$options->faviconSrc);
+        if ($src === '') $src = 'assets/images/favicon-light-192.png';
+        if (preg_match('#^https?:/#i', $src) && !preg_match('#^https?://#i', $src)) {
+            $src = preg_replace('#^https?:/#i', '$0/', $src);
+        }
+        if (preg_match('#^(https?:)?//#i', $src) || $src[0] === '/') return $src;
+        return \Typecho\Common::url($src, $options->themeUrl);
+    }
+}
+
 /* ---- 浏览量 ---- */
 // 存储于 typecho_fields 表（custom field），type=int，后台"自定义字段"面板可直接改数值；
 // 每篇正文页渲染时 countViews 原子 +1（post.php 调用，post-meta 只读不增）。
