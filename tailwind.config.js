@@ -13,7 +13,7 @@ export default {
         "icon-[fa7-brands--weibo]",
         "icon-[fa7-brands--zhihu]",
         "icon-[fa7-brands--bilibili]",
-        "icon-[fa7-brands--douban]",
+        "icon-[simple-icons--douban]",
         "icon-[fa7-brands--tiktok]",
         "icon-[fa7-brands--telegram]",
         "icon-[fa7-brands--facebook]",

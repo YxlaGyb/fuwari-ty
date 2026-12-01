@@ -183,7 +183,7 @@
 .comma-identity-avatar {
   width: 28px;
   height: 28px;
-  border-radius: 0;
+  border-radius: 4px 0px 0px 4px;
   object-fit: cover;
   background: var(--btn-regular-bg);
   flex-shrink: 0;

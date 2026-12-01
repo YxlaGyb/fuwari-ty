@@ -14,7 +14,6 @@ import "./styles/comment.css";
 import "overlayscrollbars/overlayscrollbars.css";
 import "photoswipe/style.css";
 
-import hljs from "highlight.js";
 import "highlight.js/styles/github.css";
 
 import Alpine from "alpinejs";
@@ -489,24 +488,39 @@ function init() {
   initCustomScrollbar();
   initNoteBlocks();
   initMermaid();
-  initCodeHighlight();
+  void initCodeHighlight();
   initHeadingAnchors();
   showBanner();
 }
 
-function initCodeHighlight() {
-  document.querySelectorAll(".custom-md pre code").forEach((block) => {
-    if (!(block instanceof HTMLElement)) return;
-    if (block.classList.contains("hljs")) return; // already highlighted
-    if (
-      block.classList.contains("language-mermaid") ||
-      block.classList.contains("lang-mermaid")
-    ) {
-      return;
+function isHighlightable(block: Element): block is HTMLElement {
+  return (
+    block instanceof HTMLElement &&
+    !block.classList.contains("hljs") &&
+    !block.classList.contains("language-mermaid") &&
+    !block.classList.contains("lang-mermaid")
+  );
+}
+
+// 高亮模块按需加载, 没有代码块的页面不会下载 highlight.js 及语言定义
+async function initCodeHighlight() {
+  const selector = ".custom-md pre code";
+  if (!document.querySelector(selector)) return;
+
+  if (Array.from(document.querySelectorAll(selector)).some(isHighlightable)) {
+    try {
+      const { hljs } = await import("./utils/highlight");
+      // await 期间 Swup 可能已经替换了 DOM，重新查询当前节点
+      document.querySelectorAll(selector).forEach((block) => {
+        if (isHighlightable(block)) hljs.highlightElement(block);
+      });
+    } catch (error) {
+      // 加载失败时保留未高亮的代码块，不阻塞行号包裹与复制按钮
+      console.error("加载代码高亮模块失败:", error);
     }
-    hljs.highlightElement(block);
-  });
-  document.querySelectorAll(".custom-md pre code").forEach((block) => {
+  }
+
+  document.querySelectorAll(selector).forEach((block) => {
     if (block instanceof HTMLElement) wrapCodeLines(block);
   });
   decorateCodeBlocks();
@@ -552,7 +566,7 @@ const setup = () => {
     initNoteBlocks();
     initHeadingAnchors();
     initMermaid();
-    initCodeHighlight();
+    void initCodeHighlight();
     loadButtonScript();
     updateToc();
     mountComments();
@@ -614,11 +628,11 @@ window.onresize = () => {
 };
 
 let lightbox: PhotoSwipeLightbox;
-const pswp = import("photoswipe");
+const pswp = () => import("photoswipe");
 function createPhotoSwipe() {
   lightbox = new PhotoSwipeLightbox({
     gallery: ".custom-md img, #post-cover img",
-    pswpModule: () => pswp,
+    pswpModule: pswp,
     closeSVG:
       '<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#ffffff"><path d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></svg>',
     zoomSVG:
@@ -665,9 +679,6 @@ const setupLightbox = () => {
 };
 setupLightbox();
 
-// 导航点击
-
-// 页面初始加载
 document.addEventListener("DOMContentLoaded", () => {
   init();
   mountWidgets();

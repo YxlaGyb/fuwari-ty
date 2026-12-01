@@ -1,4 +1,20 @@
-import mermaid from "mermaid";
+type MermaidApi = typeof import("mermaid").default;
+
+// 惰性加载 mermaid
+// 只有页面真正包含 mermaid 代码块时才下载。
+let mermaidApi: MermaidApi | null = null;
+let mermaidPromise: Promise<MermaidApi> | null = null;
+
+function loadMermaid(): Promise<MermaidApi> {
+  if (mermaidApi) return Promise.resolve(mermaidApi);
+  if (!mermaidPromise) {
+    mermaidPromise = import("mermaid").then((mod) => {
+      mermaidApi = mod.default;
+      return mermaidApi;
+    });
+  }
+  return mermaidPromise;
+}
 
 let initialized = false;
 let isRendering = false;
@@ -52,7 +68,7 @@ function transformCodeBlocks(): void {
   });
 }
 
-function configureMermaid(theme: "dark" | "default"): void {
+function configureMermaid(mermaid: MermaidApi, theme: "dark" | "default"): void {
   const isDark = theme === "dark";
   mermaid.initialize({
     startOnLoad: false,
@@ -83,32 +99,40 @@ function postProcessSvg(element: HTMLElement, isDark: boolean): void {
 
 async function renderMermaidDiagrams(): Promise<void> {
   if (isRendering) return;
-  isRendering = true;
-
-  const theme = getTheme();
-  configureMermaid(theme);
 
   const elements = document.querySelectorAll<HTMLElement>(".mermaid[data-mermaid-code]");
+  // 没有图表时直接返回，避免无谓地下载 mermaid 核心
+  if (elements.length === 0) return;
 
-  await Promise.all(
-    Array.from(elements).map(async (element, index) => {
-      const code = element.dataset.mermaidCode;
-      if (!code) return;
+  isRendering = true;
 
-      try {
-        const id = `mermaid-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        const { svg, bindFunctions } = await mermaid.render(id, code);
-        element.innerHTML = svg;
-        postProcessSvg(element, theme === "dark");
-        bindFunctions?.(element);
-      } catch (error) {
-        console.error("Mermaid rendering error:", error);
-        element.innerHTML = `<div class="mermaid-error">Failed to render diagram. Please check the syntax.</div>`;
-      }
-    }),
-  );
+  try {
+    const mermaid = await loadMermaid();
+    const theme = getTheme();
+    configureMermaid(mermaid, theme);
 
-  isRendering = false;
+    await Promise.all(
+      Array.from(elements).map(async (element, index) => {
+        const code = element.dataset.mermaidCode;
+        if (!code) return;
+
+        try {
+          const id = `mermaid-${index}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const { svg, bindFunctions } = await mermaid.render(id, code);
+          element.innerHTML = svg;
+          postProcessSvg(element, theme === "dark");
+          bindFunctions?.(element);
+        } catch (error) {
+          console.error("Mermaid rendering error:", error);
+          element.innerHTML = `<div class="mermaid-error">Failed to render diagram. Please check the syntax.</div>`;
+        }
+      }),
+    );
+  } catch (error) {
+    console.error("Mermaid loading error:", error);
+  } finally {
+    isRendering = false;
+  }
 }
 
 function setupThemeObserver(): void {
