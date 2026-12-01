@@ -483,6 +483,9 @@ if (!function_exists('themeConfig')) {
         $form->addItem((new $Layout('h3', ['style' => 'margin:1.5em 0 0.5em;color:var(--primary)']))
             ->html(__t('settings.group.comments')));
 
+        $form->addInput(new $Checkbox('commentsRequireLogin', ['1' => __t('settings.commentsRequireLogin.label')], [1],
+            __t('settings.commentsRequireLogin'), __t('settings.commentsRequireLogin.desc')));
+
         $form->addInput(new $Text('githubClientId', null, '',
             __t('settings.githubClientId'), __t('settings.githubClientId.desc')));
         $form->addInput(new $Text('githubClientSecret', null, '',

@@ -16,4 +16,3 @@
 </div>
 <?php $this->CONTENT = ob_get_clean(); ?>
 <?php $this->need("modules/layout.php"); ?>
-

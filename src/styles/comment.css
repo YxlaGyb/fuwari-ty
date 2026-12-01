@@ -125,7 +125,53 @@
   opacity: 1;
 }
 
-/* 身份：头像与昵称连成一体（头像贴昵称块左缘） */
+/* 仅登录可评论：游客提示 */
+.comma-login-required {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 34px 20px;
+  text-align: center;
+  border: 1px dashed var(--line-color);
+  border-radius: 16px;
+}
+.comma-login-required-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--btn-content);
+  opacity: 0.3;
+}
+.comma-login-required-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--btn-content);
+  opacity: 0.75;
+}
+.comma-login-required-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  border-radius: 999px;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.comma-login-required-btn:hover {
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+.comma-login-required-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 身份, 头像与昵称连成一体（头像贴昵称块左缘） */
 .comma-identity-box {
   display: inline-flex;
   align-items: stretch;

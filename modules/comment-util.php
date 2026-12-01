@@ -1,6 +1,6 @@
 <?php if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-/* ---- 评论系统纯函数库：UA 解析 / IP 归属地 / 推荐评分 / 评论项渲染 ---- */
+/* 评论系统纯函数库：UA 解析, IP 归属地, 推荐评分, 评论项渲染 */
 
 /* user/options 是 widget 的 protected 属性，独立函数里 $archive->user 走 __get 拿不到，改用单例池 */
 if (!function_exists('fuwari_user')) {
@@ -44,7 +44,7 @@ if (!function_exists('comment_ensure_tables')) {
     }
 }
 
-/* 推荐排序：F = log10(Z) + y*TS/45000，Z=|赞-踩|，y=赞>踩?1:赞<踩?-1:0 */
+/* F = log10(Z) + y*TS/45000，Z=|赞-踩|，y=赞>踩?1:赞<踩?-1:0 */
 if (!function_exists('comment_score')) {
     function comment_score($likes, $dislikes, $created)
     {
@@ -54,7 +54,7 @@ if (!function_exists('comment_score')) {
     }
 }
 
-/* 匿名投票身份：cookie 随机串（60 天）；登录用户 u{uid} */
+/* 匿名投票身份, cookie 随机串（60 天）；登录用户 u{uid} */
 if (!function_exists('comment_voter_id')) {
     function comment_voter_id($user)
     {
@@ -67,7 +67,8 @@ if (!function_exists('comment_voter_id')) {
         return $id;
     }
 }
-/* 取请求对象（独立函数里拿不到 widget 的 protected $request） */
+
+/* 取请求对象 */
 if (!function_exists('fuwari_request')) {
     function fuwari_request() { return \Typecho\Request::getInstance(); }
 }
@@ -130,6 +131,7 @@ if (!function_exists('comment_avatar')) {
         return comment_letter_avatar($name ?: $mail);
     }
 }
+
 /* 主题色首字母头像（data URI SVG） */
 if (!function_exists('comment_letter_avatar')) {
     function comment_letter_avatar($name)
@@ -340,6 +342,10 @@ if (!function_exists('fuwari_comments_submit')) {
 
         if (!$archive->allow('comment')) {
             echo json_encode(['ok' => false, 'msg' => __t('comments.closed')], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if (!empty($options->commentsRequireLogin) && !$user->hasLogin()) {
+            echo json_encode(['ok' => false, 'msg' => __t('comments.err.loginRequired')], JSON_UNESCAPED_UNICODE);
             exit;
         }
         if ($options->commentsAntiSpam) {
@@ -656,17 +662,25 @@ if (!function_exists('fuwari_gh_redirect')) {
     }
 }
 
-if (!function_exists('comment_github_button')) {
-    function comment_github_button($options, $returnTo)
+if (!function_exists('comment_github_url')) {
+    function comment_github_url($options, $returnTo)
     {
         $clientId = trim((string)($options->githubClientId ?? ''));
         if ($clientId === '' || trim((string)($options->githubClientSecret ?? '')) === '') return '';
-        $icon = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
         $redirect = fuwari_gh_redirect($options);
         $state = md5($options->secret . '&' . $returnTo);
-        $url = 'https://github.com/login/oauth/authorize?client_id=' . rawurlencode($clientId)
+        return 'https://github.com/login/oauth/authorize?client_id=' . rawurlencode($clientId)
             . '&redirect_uri=' . rawurlencode($redirect)
             . '&scope=read:user&state=' . rawurlencode($state . '|' . $returnTo);
+    }
+}
+
+if (!function_exists('comment_github_button')) {
+    function comment_github_button($options, $returnTo)
+    {
+        $url = comment_github_url($options, $returnTo);
+        if ($url === '') return '';
+        $icon = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
         return '<a class="comma-gh" href="' . htmlspecialchars($url) . '">'
             . $icon . '<span>' . __t('comments.githubLogin') . '</span></a>';
     }
