@@ -7,8 +7,10 @@ try {
         \Utils\Helper::addRoute('archives_list', '/archives/', 'Widget_Archive', 'render', 'index');
     }
     foreach ([
-        'feed_info_rss'  => '/rss/',
-        'feed_info_atom' => '/atom/',
+        'feed_info_rss'    => '/rss/',
+        'feed_info_atom'   => '/atom/',
+        'favicon'          => '/favicon.ico',
+        'apple_touch_icon' => '/apple-touch-icon.png',
     ] as $_route => $_path) {
         if (!\Typecho\Router::get($_route)) {
             \Utils\Helper::addRoute($_route, $_path, 'Widget_Archive', 'render', 'index');
@@ -35,6 +37,28 @@ if (!function_exists('themeInit')) {
         }
         if (in_array($archive->parameter->type, ['feed_info_rss', 'feed_info_atom'], true)) {
             $archive->setThemeFile('modules/feed-info.php');
+        }
+
+        /* 在 RSS/Atom 输出中补上站点图标，供只读 feed XML 的订阅器使用 */
+        if (!empty($archive->parameter->isFeed)) {
+            fuwari_bufferFeedIcon(fuwari_options());
+        }
+
+        /* 根目录图标：供 Folo/unavatar 等订阅器抓取 */
+        if (in_array($archive->parameter->type, ['favicon', 'apple_touch_icon'], true)) {
+            fuwari_serveIcon(
+                fuwari_options(),
+                'apple_touch_icon' === $archive->parameter->type ? 'apple-touch-icon' : 'favicon'
+            );
+        }
+        // 路由首次写入数据库前，/favicon.ico 会落到 404，这里兜底
+        if (404 == $archive->parameter->type) {
+            $path = $archive->request->getPathInfo();
+            if ('/favicon.ico' === $path) {
+                fuwari_serveIcon(fuwari_options(), 'favicon');
+            } elseif ('/apple-touch-icon.png' === $path) {
+                fuwari_serveIcon(fuwari_options(), 'apple-touch-icon');
+            }
         }
 
         /* 评论系统 AJAX / OAuth 端点 */
@@ -234,6 +258,141 @@ if (!function_exists('getFaviconUrl')) {
         }
         if (preg_match('#^(https?:)?//#i', $src) || $src[0] === '/') return $src;
         return \Typecho\Common::url($src, $options->themeUrl);
+    }
+}
+
+if (!function_exists('getAppleTouchIconUrl')) {
+    // Apple touch icon / manifest 需要方形位图；自定义图标不是 PNG 时退回默认 PNG
+    function getAppleTouchIconUrl($options) {
+        $src = trim((string)@$options->faviconSrc);
+        if ($src !== '' && preg_match('#\.png(\?|#|$)#i', $src)) {
+            return getFaviconUrl($options);
+        }
+        return \Typecho\Common::url('assets/images/favicon-light-192.png', $options->themeUrl);
+    }
+}
+
+if (!function_exists('fuwari_serveIcon')) {
+    /**
+     * 输出站点根目录图标（/favicon.ico、/apple-touch-icon.png）。
+     * 自定义图标是外链时 302 过去，是主题内文件则直接输出。
+     */
+    function fuwari_serveIcon($options, string $kind = 'favicon') {
+        $src = trim((string)@$options->faviconSrc);
+
+        if ($kind === 'apple-touch-icon') {
+            if ($src === '' || !preg_match('#\.png(\?|#|$)#i', $src)) {
+                $src = 'assets/images/favicon-light-192.png';
+            }
+        } elseif ($src === '') {
+            // 默认用 PNG 而不是 ICO：Folo 经 webp.se 取图标时不识别
+            // image/x-icon / image/vnd.microsoft.icon 这两种 MIME。
+            $src = 'assets/images/favicon-light-192.png';
+        }
+
+        // 兼容后台填写 https:/example.com 这类少一个斜杠的 URL
+        if (preg_match('#^https?:/#i', $src) && !preg_match('#^https?://#i', $src)) {
+            $src = preg_replace('#^https?:/#i', '$0/', $src);
+        }
+
+        // 外链直接跳转，让 unavatar / 浏览器去原地址取
+        if (preg_match('#^(https?:)?//#i', $src)) {
+            $target = strpos($src, '//') === 0 ? 'https:' . $src : $src;
+            header('Location: ' . str_replace(["\r", "\n"], '', $target), true, 302);
+            header('Cache-Control: public, max-age=86400');
+            exit;
+        }
+
+        // 本地路径去掉 ?v=... / #hash 之后再定位文件
+        $fileSrc = preg_replace('/[?#].*$/', '', $src);
+        if ($fileSrc === '') {
+            http_response_code(404);
+            exit;
+        }
+        $file = $fileSrc[0] === '/'
+            ? __TYPECHO_ROOT_DIR__ . $fileSrc
+            : __DIR__ . '/' . ltrim($fileSrc, '/');
+
+        $mimes = [
+            'png'  => 'image/png',
+            'ico'  => 'image/x-icon',
+            'svg'  => 'image/svg+xml',
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'gif'  => 'image/gif',
+        ];
+        $real = realpath($file);
+        $themeRoot = rtrim((string)realpath(__DIR__), '/\\') . DIRECTORY_SEPARATOR;
+        $siteRoot = rtrim((string)realpath(__TYPECHO_ROOT_DIR__), '/\\') . DIRECTORY_SEPARATOR;
+        $ext = $real ? strtolower(pathinfo($real, PATHINFO_EXTENSION)) : '';
+
+        if (
+            !$real || !is_file($real) || !isset($mimes[$ext]) ||
+            (strpos($real, $themeRoot) !== 0 && strpos($real, $siteRoot) !== 0)
+        ) {
+            http_response_code(404);
+            exit;
+        }
+
+        header('Content-Type: ' . $mimes[$ext]);
+        header('Content-Length: ' . filesize($real));
+        header('Cache-Control: public, max-age=86400');
+        readfile($real);
+        exit;
+    }
+}
+
+if (!function_exists('fuwari_bufferFeedIcon')) {
+    // Feed 请求会先实例化 Archive，themeInit 因此会执行；
+    // 在这里缓冲输出，给只读 XML 的订阅器补上 <image>/<icon>。
+    function fuwari_bufferFeedIcon($options) {
+        ob_start(function ($content) use ($options) {
+            return fuwari_injectFeedIcon($content, $options);
+        });
+    }
+}
+
+if (!function_exists('fuwari_injectFeedIcon')) {
+    function fuwari_injectFeedIcon($content, $options) {
+        if (!is_string($content) || $content === '') return $content;
+
+        $iconUrl = getAppleTouchIconUrl($options);
+        if ($iconUrl === '') return $content;
+        if ($iconUrl[0] === '/' && strpos($iconUrl, '//') !== 0) {
+            $iconUrl = rtrim($options->siteUrl, '/') . $iconUrl;
+        }
+
+        $url = htmlspecialchars($iconUrl, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $title = htmlspecialchars((string)$options->title, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $link = htmlspecialchars(rtrim($options->siteUrl, '/') . '/', ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
+        // RSS 2.0
+        if (strpos($content, '<rss') !== false && strpos($content, '<image>') === false) {
+            $image = '<image>' . "\n"
+                . '<url>' . $url . '</url>' . "\n"
+                . '<title>' . $title . '</title>' . "\n"
+                . '<link>' . $link . '</link>' . "\n"
+                . '</image>' . "\n";
+            $pos = strpos($content, '</channel>');
+            if ($pos !== false) {
+                $content = substr_replace($content, $image, $pos, 0);
+            }
+            return $content;
+        }
+
+        // Atom 1.0
+        if (strpos($content, '<feed') !== false && strpos($content, '<icon>') === false) {
+            $icon = '<icon>' . $url . '</icon>' . "\n"
+                . '<logo>' . $url . '</logo>' . "\n";
+            $pos = strpos($content, '<entry>');
+            if ($pos === false) $pos = strpos($content, '</feed>');
+            if ($pos !== false) {
+                $content = substr_replace($content, $icon, $pos, 0);
+            }
+        }
+
+        return $content;
     }
 }
 

@@ -32,16 +32,19 @@ $_bannerExtend = $_bannerMode === 'fullscreen' ? 0 : 30;
 $_faviconUrl = getFaviconUrl($this->options);
 $_faviconType = preg_match('/\.svg(\?|#|$)/i', $_faviconUrl) ? 'image/svg+xml'
     : (preg_match('/\.ico(\?|#|$)/i', $_faviconUrl) ? 'image/x-icon' : 'image/png');
+$_appleTouchIconUrl = getAppleTouchIconUrl($this->options);
+$_siteFaviconUrl = \Typecho\Common::url('favicon.ico', $this->options->siteUrl);
 ?>
     <link rel="icon" type="<?php echo $_faviconType; ?>" href="<?php echo htmlspecialchars($_faviconUrl, ENT_QUOTES, 'UTF-8'); ?>" />
-    <link rel="manifest" href='data:application/manifest+json,<?php echo urlencode(json_encode(['name' => $this->options->title, 'short_name' => mb_substr($this->options->title, 0, 6), 'icons' => [['src' => getOgImageUrl($this->options), 'sizes' => 'any', 'type' => 'image/png']], 'theme_color' => '#ffffff', 'background_color' => '#ffffff', 'display' => 'standalone'])); ?>'>
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars($_siteFaviconUrl, ENT_QUOTES, 'UTF-8'); ?>" />
+    <link rel="manifest" href='data:application/manifest+json,<?php echo urlencode(json_encode(['name' => $this->options->title, 'short_name' => mb_substr($this->options->title, 0, 6), 'icons' => [['src' => $_appleTouchIconUrl, 'sizes' => '192x192', 'type' => 'image/png']], 'theme_color' => '#ffffff', 'background_color' => '#ffffff', 'display' => 'standalone'])); ?>'>
     <meta property="og:site_name" content="<?php echo $this->options->title; ?>">
     <meta property="og:url" content="<?php echo $this->request->getRequestUrl(); ?>">
     <meta property="og:type" content="article">
     <meta property="og:image" content="<?php echo getOgImageUrl($this->options); ?>">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="<?php echo getOgImageUrl($this->options); ?>">
-    <link rel="apple-touch-icon" href="<?php echo getOgImageUrl($this->options); ?>">
+    <link rel="apple-touch-icon" href="<?php echo htmlspecialchars($_appleTouchIconUrl, ENT_QUOTES, 'UTF-8'); ?>">
     <link rel="alternate" type="application/rss+xml" title="<?php echo $this->options->authorName; ?>" href="<?php echo $this->options->feedUrl; ?>" />
     <link rel="alternate" type="application/atom+xml" title="<?php echo $this->options->authorName; ?>" href="<?php echo $this->options->feedAtomUrl; ?>" />
     <script>
