@@ -1,19 +1,14 @@
 <?php
 
-/* 评论系统纯函数库（themeConfig 也要用其中的函数） */
 require_once __DIR__ . '/modules/comment-util.php';
 
-/* ---- 注册路由 ---- */
 try {
     if (!\Typecho\Router::get('archives_list')) {
         \Utils\Helper::addRoute('archives_list', '/archives/', 'Widget_Archive', 'render', 'index');
     }
-    // RSS/Atom 订阅路由：/rss.xml /atom.xml feed 端点 + /rss /atom 订阅说明页
     foreach ([
-        'feed_xml_rss'    => '/rss.xml',
-        'feed_xml_atom'   => '/atom.xml',
-        'feed_info_rss'   => '/rss/',
-        'feed_info_atom'  => '/atom/',
+        'feed_info_rss'  => '/rss/',
+        'feed_info_atom' => '/atom/',
     ] as $_route => $_path) {
         if (!\Typecho\Router::get($_route)) {
             \Utils\Helper::addRoute($_route, $_path, 'Widget_Archive', 'render', 'index');
@@ -26,7 +21,6 @@ try {
     // ignore
 }
 
-/* ---- /archives/ 渲染: 指定模板文件 ---- */
 if (!function_exists('themeInit')) {
     function themeInit($archive)
     {
@@ -34,28 +28,23 @@ if (!function_exists('themeInit')) {
             $archive->setThemeFile('archives.php');
         }
         if ('oauth_github' === $archive->parameter->type) {
-            // GitHub OAuth 回调：处理 code → 登录 → 跳回
+            // GitHub OAuth 回调: 处理 code → 登录 → 跳回
             require_once __DIR__ . '/modules/comment-util.php';
             fuwari_comments_oauth($archive);
             exit;
         }
-
-        /* ---- RSS/Atom 订阅路由: 按路线 type 分派 modules 模板 ---- */
-        $rt = $archive->parameter->type;
-        if (in_array($rt, ['feed_xml_rss', 'feed_xml_atom'], true)) {
-            $archive->setThemeFile('modules/feeds.php');
-        } elseif (in_array($rt, ['feed_info_rss', 'feed_info_atom'], true)) {
+        if (in_array($archive->parameter->type, ['feed_info_rss', 'feed_info_atom'], true)) {
             $archive->setThemeFile('modules/feed-info.php');
         }
 
-        /* ---- 评论系统 AJAX / OAuth 端点 ---- */
+        /* 评论系统 AJAX / OAuth 端点 */
         require_once __DIR__ . '/modules/comment-util.php';
         fuwari_comments_dispatch($archive);
 
-        /* ---- AJAX 搜索: /search/[keyword]/?ajax=1 返回 JSON ---- */
+        /* AJAX 搜索: /search/[keyword]/?ajax=1 返回 JSON */
         if ($archive->is('search') && $archive->request->get('ajax') === '1') {
             header('Content-Type: application/json; charset=utf-8');
-            // themeInit 在查询执行前被调用，此处手动触发查询（过滤对齐 searchHandle：仅文章与页面）
+
             $q = $archive->request->get('keywords', '');
             $like = '%' . str_replace(' ', '%', $q) . '%';
             $select = $archive->select()
@@ -78,10 +67,10 @@ if (!function_exists('themeInit')) {
                         if ($firstPos === false) $firstPos = $p;
                     }
                 }
-                // 命中率 = 标题命中优先，其次正文命中次数，仅正文命中置后
+                // 命中率 = 标题、正文、仅正文命中置后
                 $score = $titleHits * 1000 + $bodyHits;
                 if ($score === 0) continue;
-                // 以首个命中词为中心截取摘要（标题命中且无正文命中则取开头）
+                // 以首个命中词为中心截取摘要，标题命中且无正文命中则取开头
                 if ($firstPos === false) $firstPos = 0;
                 $start = max(0, $firstPos - 45);
                 $desc = mb_substr($plain, $start, 90);
@@ -100,7 +89,7 @@ if (!function_exists('themeInit')) {
             exit;
         }
 
-        /* ---- AJAX Reactions: ?reaction=1&cid=X&emoji=Y&action=add|remove 返回 JSON ---- */
+        /* AJAX Reactions: ?reaction=1&cid=X&emoji=Y&action=add|remove 返回 JSON */
         if ($archive->request->get('reaction') === '1') {
             header('Content-Type: application/json; charset=utf-8');
             $cid = (int)$archive->request->get('cid', 0);
@@ -126,8 +115,8 @@ if (!function_exists('themeInit')) {
             }
             $data = normalizeReactionCounts(@$archive->fields->reactions);
             $data[$emoji] = max(0, (int)($data[$emoji] ?? 0) + ($action === 'add' ? 1 : -1));
-            // Widget_Archive 没有 setField（只在后台 EditTrait 里），直接写库。
-            // 存为 str 类型：Typecho 保存文章时对 str 原样透传，不会再叠加 json_encode 转义。
+            // Widget_Archive 没有 setField（只在后台 EditTrait 里），直接写库
+            // 存为 str 类型: Typecho 保存文章时对 str 原样透传，不会再叠加 json_encode 转义
             $json = str_replace("'", "''", json_encode($data, JSON_UNESCAPED_UNICODE));
             $db = \Typecho\Db::get();
             $db->query("INSERT INTO " . $db->getPrefix() . "fields (cid, name, type, str_value, int_value, float_value)
@@ -140,7 +129,8 @@ if (!function_exists('themeInit')) {
     }
 }
 
-/* ---- 国际化: .properties 翻译函数 ---- */if (!function_exists('__t')) {
+/* properties 翻译 */
+if (!function_exists('__t')) {
     function __t(string $key, ...$args): string {
         static $strings = [];
         static $loaded = false;
@@ -173,7 +163,7 @@ if (!function_exists('themeInit')) {
     }
 }
 
-/* ---- 工具函数 ---- */
+
 if (!function_exists('calcWordCount')) {
     function calcWordCount($content) {
         $text = strip_tags($content);
@@ -186,11 +176,13 @@ if (!function_exists('calcWordCount')) {
         return $chineseChars + $englishWords;
     }
 }
+
 if (!function_exists('calcReadingTime')) {
     function calcReadingTime($wordCount, $wpm = 200) {
         return max(1, (int)ceil($wordCount / $wpm));
     }
 }
+
 if (!function_exists('getTagsString')) {
     function getTagsString($tags) {
         if (empty($tags) || !is_array($tags)) return '';
@@ -202,6 +194,7 @@ if (!function_exists('getTagsString')) {
         return implode(',', $names);
     }
 }
+
 /* Typecho 编辑器粘贴外链时常丢一个斜杠，如 https:/xxx */
 if (!function_exists('getCoverUrl')) {
     function getCoverUrl($archive) {
@@ -222,7 +215,7 @@ if (!function_exists('getCoverUrl')) {
         return \Typecho\Common::url($cover, $options->themeUrl);
     }
 }
-/* 站点级分享卡片图：banner；og:image 需要绝对 URL */
+/* 站点级分享卡片图 banner；og:image 需要绝对 URL */
 if (!function_exists('getOgImageUrl')) {
     function getOgImageUrl($options) {
         $src = @$options->bannerSrc;
@@ -258,6 +251,7 @@ if (!function_exists('getPostViews')) {
         return is_numeric($v) ? (int)$v : 0;
     }
 }
+
 if (!function_exists('fuwari_views_should_count')) {
     function fuwari_views_should_count($cid) {
         $now = time();
@@ -276,6 +270,7 @@ if (!function_exists('fuwari_views_should_count')) {
         return true;
     }
 }
+
 if (!function_exists('countViews')) {
     function countViews($archive) {
         if (!defined('_fuwari_counted_')) {
@@ -313,6 +308,7 @@ if (!function_exists('getReactionsConfig')) {
         return $config;
     }
 }
+
 if (!function_exists('getReactionDisplay')) {
     function getReactionDisplay($line) {
         if ($line[0] === '<') return ['type' => 'svg', 'value' => $line];
@@ -327,6 +323,7 @@ if (!function_exists('getReactionDisplay')) {
         return ['type' => 'text', 'value' => $line];
     }
 }
+
 /* 读取端统一归一化：兼容 str 存储的 JSON 文本、面板手改的历史脏数据（多层转义逐层解码） */
 if (!function_exists('normalizeReactionCounts')) {
     function normalizeReactionCounts($v) {
@@ -341,13 +338,14 @@ if (!function_exists('normalizeReactionCounts')) {
         return [];
     }
 }
+
 if (!function_exists('getReactionCounts')) {
     function getReactionCounts($archive) {
         return normalizeReactionCounts(@$archive->fields->reactions);
     }
 }
 
-/* ---- 后台文章编辑页：封面图字段（保存为 fields[cover]，getCoverUrl 读取） ---- */
+/* 后台文章编辑页：封面图字段（保存为 fields[cover]，getCoverUrl 读取）*/
 if (!function_exists('themePostFields')) {
     function themePostFields($layout) {
         $Text = 'Typecho\Widget\Helper\Form\Element\Text';
@@ -365,13 +363,15 @@ if (!function_exists('themePostFields')) {
         /* reactions 存于 str 自定义字段，后台面板可见可直接编辑 JSON；写库在 themeInit 的表态 AJAX 里 */
     }
 }
+
 /* 页面编辑页：同上，防止保存时面板删除 reactions 字段 */
 if (!function_exists('themePageFields')) {
     function themePageFields($layout) {
         themePostFields($layout);
     }
 }
-/* ---- 后台主题配置面板 ---- */
+
+/* 后台主题配置面板 */
 if (!function_exists('themeConfig')) {
     function themeConfig($form) {
         $Text = 'Typecho\Widget\Helper\Form\Element\Text';

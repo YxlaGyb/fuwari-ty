@@ -1,7 +1,6 @@
 <?php if (!defined('__TYPECHO_ROOT_DIR__')) exit; ?>
 <?php $this->need("functions.php"); ?>
 <?php
-// PAGE_TYPE 经 $this->next() 循环后会被覆盖（row 整体替换），此处用归档类型兜底判断
 $this->PAGE_TYPE = $this->PAGE_TYPE ?: ($this->is('index') ? 'home' : '');
 $this->PAGE_META = $this->PAGE_META ?? '';
 $this->CONTENT = $this->CONTENT ?? '';
@@ -22,7 +21,12 @@ $_bannerExtend = $_bannerMode === 'fullscreen' ? 0 : 30;
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $this->options->title; ?> - <?php if ($this->options->description()): ?> - <?php echo $this->options->description(); ?><?php endif; ?></title>
+    <title><?php $this->archiveTitle([
+            'category' => _t('分类 %s 下的文章'),
+            'search'   => _t('包含关键字 %s 的文章'),
+            'tag'      => _t('标签 %s 下的文章'),
+            'author'   => _t('%s 发布的文章')
+        ], '', ' - '); ?><?php $this->options->title(); ?></title>
     <link rel="stylesheet" href="<?php $this->options->themeUrl('assets/dist/main.css'); ?>" />
 <?php
 $_faviconUrl = getFaviconUrl($this->options);
@@ -38,7 +42,8 @@ $_faviconType = preg_match('/\.svg(\?|#|$)/i', $_faviconUrl) ? 'image/svg+xml'
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="<?php echo getOgImageUrl($this->options); ?>">
     <link rel="apple-touch-icon" href="<?php echo getOgImageUrl($this->options); ?>">
-    <link rel="alternate" type="application/rss+xml" title="<?php echo $this->options->authorName; ?>" href="<?php echo \Typecho\Common::url('/rss.xml', $this->options->index); ?>" />
+    <link rel="alternate" type="application/rss+xml" title="<?php echo $this->options->authorName; ?>" href="<?php echo $this->options->feedUrl; ?>" />
+    <link rel="alternate" type="application/atom+xml" title="<?php echo $this->options->authorName; ?>" href="<?php echo $this->options->feedAtomUrl; ?>" />
     <script>
       (function () {
         const DEFAULT_THEME = "<?php echo $this->options->colorScheme; ?>" || "auto";

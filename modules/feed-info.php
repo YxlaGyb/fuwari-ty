@@ -4,8 +4,7 @@
 $this->PAGE_TYPE = 'feed-info';
 $isAtom = ($this->parameter->type === 'feed_info_atom');
 $prefix = $isAtom ? 'atom' : 'rss';
-$feedUrl = rtrim(\Typecho\Common::url('/', $this->options->index), '/')
-    . ($isAtom ? '/atom.xml' : '/rss.xml');
+$feedUrl = $isAtom ? $this->options->feedAtomUrl : $this->options->feedUrl;
 $t = function ($k) { return __t($k); };
 ob_start(); ?>
 <meta name="description" content="<?php echo __t('feed.' . $prefix . 'Description'); ?>">
@@ -101,9 +100,7 @@ ob_start(); ?>
         try {
           await navigator.clipboard.writeText(url);
           var originalText = this.textContent || 'Copy';
-          this.textContent = url.includes('rss')
-            ? '<?php echo $t('feed.rssCopied'); ?>'
-            : '<?php echo $t('feed.atomCopied'); ?>';
+          this.textContent = '<?php echo $t('feed.' . $prefix . 'Copied'); ?>';
           this.style.backgroundColor = '#10b981';
           setTimeout(function () { btn.textContent = originalText; btn.style.backgroundColor = ''; }, 2000);
         } catch (err) {
